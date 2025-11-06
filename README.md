@@ -59,6 +59,11 @@ Servidor en `http://localhost:3000` (o el `PORT` que definas).
    - `PORT`: Render asigna uno, puedes omitirlo si usa el puerto asignado automáticamente.
    - `NODE_ENV`: `production`.
 5. CORS: en `server.js` están configurados orígenes permitidos. Añade tu dominio de Render si es distinto.
+   - Ahora puedes usar `CORS_ORIGINS` para especificar orígenes permitidos (separados por comas).
+   - Ejemplos:
+     - Local: `CORS_ORIGINS="http://localhost:4200,http://localhost:4201"`
+     - Vercel prod + previews: `CORS_ORIGINS="https://frontend-bliblioteca.vercel.app,https://*.vercel.app"`
+   - El comodín `*.vercel.app` permite los dominios de preview de Vercel.
 
 ## Endpoints
 
@@ -72,3 +77,4 @@ Servidor en `http://localhost:3000` (o el `PORT` que definas).
 
 - Si Render te indica que debe usar el puerto asignado, asegúrate de mantener `const PORT = process.env.PORT || 3000`.
 - Este backend no usa JWT actualmente; el login retorna datos del usuario sin token.
+- Si tu frontend está en Vercel y el login falla con errores de CORS, configura `CORS_ORIGINS` en Render con tu dominio de Vercel y, opcionalmente, `https://*.vercel.app` para previews.

@@ -6,13 +6,39 @@ require('dotenv').config();
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// ⚠️ CORS Configuration
+// ⚠️ CORS Configuration (ahora configurable por entorno)
+const DEFAULT_ORIGINS = [
+  'http://localhost:4200',
+  'http://localhost:4201'
+];
+
+// Permite configurar múltiples orígenes separados por coma.
+// Soporta comodines tipo "https://*.vercel.app".
+const envOrigins = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map(o => o.trim())
+  .filter(Boolean);
+
+const allowedOrigins = envOrigins.length > 0 ? envOrigins : DEFAULT_ORIGINS;
+
 const corsOptions = {
-  origin: [
-    'http://localhost:4200',
-    'http://localhost:4201',
-    'https://biblioteca-backend-scmy.onrender.com'  
-  ],
+  origin: (origin, callback) => {
+    // Permitir requests sin origen (por ejemplo, curl o health checks)
+    if (!origin) return callback(null, true);
+
+    const isAllowed = allowedOrigins.some(o => {
+      // Soporte comodín: https://*.vercel.app
+      if (o.includes('*')) {
+        const suffix = o
+          .replace(/^https?:\/\/\*\./, '.')
+          .replace(/^\*\./, '.');
+        return origin.endsWith(suffix);
+      }
+      return origin === o;
+    });
+
+    callback(null, isAllowed);
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
@@ -106,6 +132,6 @@ app.use((req, res) => {
 app.listen(PORT, () => {
   console.log(`\n🚀 Servidor ejecutándose en puerto ${PORT}`);
   console.log(`📝 Ambiente: ${process.env.NODE_ENV}`);
-  console.log(`🌐 CORS habilitado para: http://localhost:4200`);
+  console.log(`🌐 CORS habilitado para: ${allowedOrigins.join(', ')}`);
   console.log(`\n✅ Listo para recibir solicitudes!\n`);
 });
