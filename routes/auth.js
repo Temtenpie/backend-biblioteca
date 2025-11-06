@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
+const bcrypt = require('bcrypt');
 
 // Login
 router.post('/login', async (req, res) => {
@@ -18,10 +19,15 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    console.log(`🔍 [LOGIN] Buscando usuario: ${username}`);
+    console.log(`🔍 [LOGIN] Buscando usuario (username/email): ${username}`);
     
-    // Buscar usuario por username
-    const user = await User.findOne({ username });
+    // Buscar usuario por username o email
+    const user = await User.findOne({
+      $or: [
+        { username },
+        { email: (username || '').toLowerCase() }
+      ]
+    });
     
     console.log(`📊 [LOGIN] Usuario encontrado:`, user ? 'Sí' : 'No');
 
@@ -33,18 +39,30 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    // Verificar contraseña
-    console.log(`🔐 [LOGIN] Verificando contraseña`);
-    console.log(`   - Contraseña BD: "${user.password}"`);
-    console.log(`   - Contraseña enviada: "${password}"`);
-    console.log(`   - ¿Coinciden?: ${user.password === password}`);
-    
-    if (user.password !== password) {
+    // Verificar contraseña soportando antiguo formato plano y nuevo con hash
+    const isHashed = typeof user.password === 'string' && user.password.startsWith('$2');
+    console.log(`🔐 [LOGIN] Verificando contraseña (${isHashed ? 'hash' : 'plano'})`);
+    let isMatch = false;
+    if (isHashed) {
+      isMatch = await bcrypt.compare(password, user.password);
+    } else {
+      isMatch = user.password === password;
+    }
+    console.log(`   - ¿Coinciden?: ${isMatch}`);
+
+    if (!isMatch) {
       console.log(`❌ [LOGIN] Contraseña incorrecta para ${username}`);
       return res.status(401).json({
         success: false,
         message: 'Credenciales inválidas'
       });
+    }
+
+    // Si la contraseña estaba en texto plano, actualizar a hash de forma transparente
+    if (!isHashed) {
+      console.log('⚙️ [LOGIN] Actualizando contraseña a formato seguro (hash)');
+      user.password = await bcrypt.hash(password, 10);
+      await user.save();
     }
 
     // No retornar la contraseña
@@ -103,9 +121,12 @@ router.post('/register', async (req, res) => {
       });
     }
 
+    // Hashear contraseña antes de guardar
+    const hashedPassword = await bcrypt.hash(password, 10);
+
     const newUser = new User({
       username,
-      password,
+      password: hashedPassword,
       name,
       email,
       role: role || 'student'

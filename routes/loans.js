@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const Loan = require('../models/Loan');
 const Book = require('../models/Book');
+const User = require('../models/User');
 
 // Obtener todos los préstamos (admin)
 router.get('/', async (req, res) => {
@@ -55,6 +56,24 @@ router.post('/', async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'Usuario y Libro son requeridos'
+      });
+    }
+
+    // Verificar que el usuario existe y su rol
+    const user = await User.findById(usuarioId).select('role');
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'Usuario no encontrado'
+      });
+    }
+
+    // Regla: un usuario no puede tener más de un préstamo activo del mismo libro
+    const existingActiveLoan = await Loan.findOne({ usuarioId, libroId, estado: 'activo' });
+    if (existingActiveLoan) {
+      return res.status(400).json({
+        success: false,
+        message: 'Ya tienes un préstamo activo de este libro'
       });
     }
 

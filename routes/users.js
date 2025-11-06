@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const User = require('../models/User');
+const bcrypt = require('bcrypt');
 
 // Obtener todos los usuarios (solo admin)
 router.get('/', async (req, res) => {
@@ -99,16 +100,24 @@ router.put('/:id/cambiar-password', async (req, res) => {
       });
     }
 
-    // Verificar contraseña actual
-    if (user.password !== passwordActual) {
+    // Verificar contraseña actual (soporta plano y hash)
+    const isHashed = typeof user.password === 'string' && user.password.startsWith('$2');
+    let okActual = false;
+    if (isHashed) {
+      okActual = await bcrypt.compare(passwordActual, user.password);
+    } else {
+      okActual = user.password === passwordActual;
+    }
+
+    if (!okActual) {
       return res.status(401).json({
         success: false,
         message: 'Contraseña actual incorrecta'
       });
     }
 
-    // Actualizar contraseña
-    user.password = passwordNueva;
+    // Actualizar contraseña (hash)
+    user.password = await bcrypt.hash(passwordNueva, 10);
     await user.save();
 
     res.json({

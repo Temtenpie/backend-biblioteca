@@ -10,7 +10,8 @@ const PORT = process.env.PORT || 3000;
 const corsOptions = {
   origin: [
     'http://localhost:4200',
-    'https://biblioteca-backend-scmy.onrender.com/'  
+    'http://localhost:4201',
+    'https://biblioteca-backend-scmy.onrender.com'  
   ],
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
